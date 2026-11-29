@@ -61,6 +61,12 @@ static const uint onBits = 0b11111110;   // Bit pattern to write to port to turn
 // OnBits is the mask of which bits are connected to strips. We pass it on so that we
 // do not turn on unused pins becuase this would enable the pullup. Also, hopefully passing this
 // will cause the compiler to allocate a Register for it and avoid a reload every pass.
+
+// The bit walker moves down the byte with `lsr`, which shifts a zero in at the top: it is one bit,
+// and every bit of colorbyte goes out as it is, whatever the carry flag holds when the byte begins.
+// Not `ror`: that shifts the carry flag in, and this loop ends with the flag set, so the next byte
+// would go out as colorbyte | colorbyte >> 1. emulator/tests/colours_test.py holds every byte to
+// it on the real image, with the flag set and clear before every column.
 static inline void sendBitx8(const uint row, const uint colorbyte, const uint onBits) {
 
     asm volatile (
@@ -92,7 +98,7 @@ static inline void sendBitx8(const uint row, const uint colorbyte, const uint on
     // ==========
     // (8 cycles) - Phase #2
 
-    "ror %[bitwalker] \n\t"                      // (1 cycles) - get ready for next pass. On last pass, the bit will end up in C flag
+    "lsr %[bitwalker] \n\t"                      // (1 cycles) - get ready for next pass (a zero comes in at the top). On last pass, the bit will end up in C flag
 
     "brcs DONE_%= \n\t"                          // (1 cycles) Exit if carry bit is set as a result of us walking all 8 bits. We assume that the process around us will tak long enough to cover the phase 3 delay
 
@@ -110,7 +116,7 @@ static inline void sendBitx8(const uint row, const uint colorbyte, const uint on
     // ==========
     // (5 cycles) - T0H
 
-    "ror %[bitwalker] \n\t"                      // (1 cycles) - get ready for next pass. On last pass, the bit will end up in C flag
+    "lsr %[bitwalker] \n\t"                      // (1 cycles) - get ready for next pass (a zero comes in at the top). On last pass, the bit will end up in C flag
 
     "brcs DONE_%= \n\t"                          // (1 cycles) Exit if carry bit is set as a result of us walking all 8 bits. We assume that the process around us will tak long enough to cover the phase 3 delay
 
