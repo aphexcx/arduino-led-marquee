@@ -8,11 +8,13 @@ with the 'B' utility message). A byte asked v goes out as v >> shift, and as not
 
 The bytes come from the chonky ad ('C'), the one style that sends any byte it is given: its
 message's green and blue as they come (no Gamma.h), and red as the wave, which is the low byte
-of dly at column 0 of the first frame, plus 10 a column and less 10 a frame. For each value one
-message has it as its green and its blue, and a dly that makes the red of the text's first lit
-column of the first frame that value too. Every LED of every frame of every such message is
-held to what was asked of it (the red of the other columns and frames too, a value each), and
-every LED the text does not light must be dark.
+of dly at column 0 of the first frame, plus 10 a column and less 10 a frame. At every shift there
+is one message per value: value i of VALUES is its green, value i + 1 its blue and value i + 2 the
+red of the text's first lit column of the first frame (dly makes it so), so the three channels of a
+message are never the same and each is held to a value of its own (a byte of one channel sent in
+another's place is a wrong cell). Every LED of every frame of every such message is held to what
+was asked of it (the red of the other columns and frames too, a value each), and every LED the
+text does not light must be dark.
 
 sign-emu puts the carry flag the way it is told at the rising edge of each column's first bit:
 nothing between that edge and the first step of sendBitx8's bit walk touches the flag, so it is
@@ -63,12 +65,13 @@ def messages(env):
     first = next(c for c in range(PANEL) if side[c])
     for shift in range(env["max_shift"] + 1):
         out.append({"type": "U", "subtype": "B", "str": str(shift)})
-        for v in VALUES:
+        for i, g in enumerate(VALUES):
+            b, r = VALUES[(i + 1) % len(VALUES)], VALUES[(i + 2) % len(VALUES)]
             # red at column c of frame 0 is the low byte of dly plus 10 c; dly is 40 to 295 ms
             # (a frame every AD_WAVE_FRAME_MS, at least 3 frames)
-            dly = 40 + ((v - 10 * first - 40) & 0xFF)
-            out.append({"type": "C", "str": TEXT, "r": 0, "g": v, "b": v, "dly": dly, "scroll": False,
-                        "_shift": shift, "_value": v})
+            dly = 40 + ((r - 10 * first - 40) & 0xFF)
+            out.append({"type": "C", "str": TEXT, "r": 0, "g": g, "b": b, "dly": dly, "scroll": False,
+                        "_shift": shift, "_g": g, "_b": b})
     return out
 
 
@@ -140,11 +143,11 @@ def tally(env, carry, runs, table, log):
     for message, frames in zip(env["messages"], runs):
         if message["type"] != "C":
             continue
-        shift, v = message["_shift"], message["_value"]
+        shift, g, b = message["_shift"], message["_g"], message["_b"]
         if not frames or any(f["bits"] != COLS * 24 or f["marginal"] or f["partial_bits"] for f in frames):
             wrong_frames += 1
             continue
-        green, blue = table.setdefault((carry, shift, "green", v), {}), table.setdefault((carry, shift, "blue", v), {})
+        green, blue = table.setdefault((carry, shift, "green", g), {}), table.setdefault((carry, shift, "blue", b), {})
         for k, f in enumerate(frames):
             base = message["dly"] - 10 * k
             for row in range(ROWS):
@@ -200,7 +203,7 @@ def report(env, table, log):
     log.append("  the table (asked > went out; values in hex):")
     log.extend(lines)
     with open(os.path.join(env["work"], "colours.tsv"), "w", encoding="utf-8") as f:
-        f.write("carry\tshift\tchannel\tasked\twanted\twent out as (byte:LEDs)\n")
+        f.write("carry\tshift\tchannel\tasked\twanted\twent out as (byte:LEDs)\tstatus\n")
         f.write("\n".join(rows) + "\n")
 
 
