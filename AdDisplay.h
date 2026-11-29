@@ -93,19 +93,6 @@ static void adWaitUntil(uint32_t ticks) {
 // Drawing
 // ---------------------------------------------------------------------------------------------
 
-// The colours the ads have on the sign depend on a quirk of sendBitx8 (PixelBitBanging.h): it walks
-// its bit mask with `ror`, which shifts the carry flag in, so a colour byte that starts with the
-// carry set goes out as v | v >> 1. Red and blue always start that way (sendBitx8 returns with the
-// carry set, and they follow another byte). Green is the first byte of a column and started with
-// whatever the code before it had left in the flag: clear in the one-by-one style (green went out
-// as it is), set in the chonky style (green went out as g | g >> 1). So that neither style changes
-// colour, the flag is put the way it was just before each column. emulator/tests/ads_test.py holds
-// the result to it LED for LED. (With a brightness shift other than 0 the flag is whatever the
-// shift leaves, here as everywhere else in the sketch.)
-#ifndef AD_GREEN_STARTS_WITH_CARRY
-#define AD_GREEN_STARTS_WITH_CARRY(set) do { if (set) { asm volatile("sec"); } else { asm volatile("clc"); } } while (0)
-#endif
-
 // Sends one side of the sign: `pad` blank columns, then the text from the cursor on, up to the
 // panel's edge. Characters from number `shown` on are not drawn yet (blank). With `wave`, red goes
 // up by 10 from one column to the next, as the chonky style always did. Blank columns are black.
@@ -124,7 +111,6 @@ static void adSendSide(const Font& font, const TextMetrics& m, const char* s, Te
                 row = pgm_read_byte_near(font.data + ch * font.width + cur.col);
             }
         }
-        AD_GREEN_STARTS_WITH_CARRY(wave);
         sendColumnRGB(row, r, g, b);
         if (wave) {
             r += 10;
