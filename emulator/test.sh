@@ -37,6 +37,9 @@
 #      game_app.py ends with an error when its emulator is not there for it or
 #      fails as it ends, and leaves no emulator running however it is ended
 #      (tests/game_app_test.py)
+#  10. every colour byte goes out as it was asked, whatever the carry flag holds
+#      when its column begins: one table of values, channels, the flag set and
+#      clear, and every brightness shift, on the real firmware (tests/colours_test.py)
 #   Before 7: the checks of 7 and 8 themselves, on frames in memory: right
 #   frames pass, and a message with one part missing, cut short, dark, moved,
 #   out of order, a bit too long or in another colour does not
@@ -46,7 +49,8 @@
 # tests use the eleven after it, the push tests the four after those, the ads
 # test three from the sixteenth, the cross test the twentieth, the test of 7
 # seven from the twenty-fourth, the test of 8 two from the thirty-first, the
-# tests of 9 six from the fortieth) so two lanes can run the tests at once.
+# tests of 9 six from the fortieth, the test of 10 two from the fiftieth) so two
+# lanes can run the tests at once.
 set -eu
 cd "$(dirname "$0")"
 
@@ -201,5 +205,8 @@ python3 tests/game_test.py build/sign-emu "$HEX" .. build/tests/game $((PORT + 4
 
 echo "== game_app.py: without its emulator it ends with an error; however it ends, its emulator ends too"
 python3 tests/game_app_test.py build/sign-emu "$HEX" .. $((PORT + 45))
+
+echo "== colours: every byte as it was asked, whatever the carry flag holds before its column"
+python3 tests/colours_test.py build/sign-emu "$HEX" .. build/tests/colours $((PORT + 50))
 
 echo "ALL TESTS PASSED"

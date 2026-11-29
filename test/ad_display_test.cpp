@@ -12,8 +12,8 @@
 // timer), from which the 16-bit timer value is derived, wrapping every 262 ms as Timer1 does.
 // What the pictures are compared with is a model written here from the font tables, not the
 // column arithmetic under test.
-// Not covered here: AVR integer widths (int is 32 bits on the host), real pixel timing, the colour
-// quirk of sendBitx8. emulator/tests/ads_test.py runs the real firmware image for those.
+// Not covered here: AVR integer widths (int is 32 bits on the host), real pixel timing, the bytes
+// on the wire. emulator/tests/ads_test.py runs the real firmware image for those.
 
 #undef NDEBUG
 
@@ -95,7 +95,6 @@ static const uint64_t FRAME_US = 120 * COLUMN_US;
 // ---------------------------------------------------------------------------------------------
 struct Led {
     uint8_t row, r, g, b;
-    int carry; // what AdDisplay.h asked the carry flag to be before this column: 1, 0, or -1 (not said)
 
     bool dark() const { return row == 0; }
 };
@@ -113,7 +112,6 @@ static std::vector<Led> sending;
 static std::vector<Frame> frames;
 static bool clearedSinceLastFrame = false;
 static int clears = 0;
-static int nextCarry = -1;
 
 static void cli() {
     assert(!interruptsOff);
@@ -127,14 +125,11 @@ static void sei() {
     if (colsThisWindow > longestWindowCols) longestWindowCols = colsThisWindow;
 }
 
-#define AD_GREEN_STARTS_WITH_CARRY(set) (nextCarry = (set) ? 1 : 0)
-
 static void sendColumnRGB(uint row, uint r, uint g, uint b) {
     assert(interruptsOff); // pixel timing needs interrupts off
     nowUs += COLUMN_US;
     colsThisWindow++;
-    sending.push_back(Led{row, r, g, b, nextCarry});
-    nextCarry = -1;
+    sending.push_back(Led{row, r, g, b});
 }
 
 static void show() {
@@ -258,7 +253,7 @@ static Run runWith(void (*show)(const char*, unsigned int), const char* text, un
             const Led& a = f.cols[c];
             const Led& b = f.cols[60 + c];
             assert(a.row == b.row);
-            if (a.row) assert(a.r == b.r && a.g == b.g && a.b == b.b && a.carry == b.carry);
+            if (a.row) assert(a.r == b.r && a.g == b.g && a.b == b.b);
         }
     }
     return r;
@@ -335,12 +330,10 @@ static void checkOneByOne(const std::string& text, unsigned int dly) {
         // the picture: the letters shown so far, at the place the text has moved to
         std::vector<uint8_t> expected = modelSide(modelColumns(MODEL_STD, text, steps[i].shown), steps[i].offset, pad);
         assert(rowsOfSide(f, 0) == expected);
-        // its colour: the message's, through the gamma table, on every lit column; green starts
-        // without the carry, as this style always sent it
+        // its colour: the message's, through the gamma table, on every lit column
         for (size_t c = 0; c < 120; c++) {
             if (f.cols[c].row) {
                 assert(f.cols[c].r == GAMMA(255) && f.cols[c].g == GAMMA(120) && f.cols[c].b == GAMMA(0));
-                assert(f.cols[c].carry == 0);
             }
         }
         // its moment: a letter every 50 ms, a scrolled column every 35 ms
@@ -439,8 +432,7 @@ static void testOneByOneLong() {
 // ---------------------------------------------------------------------------------------------
 
 // Checks frame number `k` of a run: the picture at `offset`, and the wave: red is the low byte of
-// dly, less 10 per frame, plus 10 per column; green and blue are the message's; green starts with
-// the carry, as this style always sent it.
+// dly, less 10 per frame, plus 10 per column; green and blue are the message's.
 static void checkWaveFrame(const Frame& f, const std::vector<uint8_t>& text, size_t offset, unsigned int dly, size_t k) {
     assert(rowsOfSide(f, 0) == modelSide(text, offset, 0));
     for (size_t c = 0; c < 120; c++) {
@@ -448,7 +440,6 @@ static void checkWaveFrame(const Frame& f, const std::vector<uint8_t>& text, siz
         if (!led.row) continue;
         assert(led.r == (uint8_t) (dly - 10 * k + 10 * (c % 60)));
         assert(led.g == 161 && led.b == 242);
-        assert(led.carry == 1);
     }
 }
 

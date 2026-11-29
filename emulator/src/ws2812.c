@@ -40,6 +40,8 @@ static uint64_t g_any_fall;         // last falling edge on any strip
 static uint64_t g_first_rise;       // first rising edge since the last frame was reported
 static int g_sending;               // there has been one
 static uint32_t g_latch_gap_min = UINT32_MAX;
+static int g_carry_at_column = -1;  // --carry-at-column: 1 set, 0 clear, -1 left alone
+static uint64_t g_carry_columns;    // the columns it was put that way at
 
 static void info_reset(void)
 {
@@ -150,6 +152,19 @@ static void port_notify(struct avr_irq_t *irq, uint32_t value, void *param)
             g_sending = 1;
             g_first_rise = now;
         }
+        // A test of the firmware (--carry-at-column): the CPU's carry flag is put the way asked as
+        // a column begins, at the rising edge of its first bit (all strips rise together: the
+        // firmware's first write of a bit). Between that write and its first step of the bit walk
+        // the firmware does not touch the flag, so this is the flag as the column began.
+        if (g_carry_at_column >= 0) {
+            int bit = 1;
+            while (!(rising & (1 << bit)))
+                bit++;
+            if (g_strip[bit].nbits % 24 == 0) {
+                g_avr->sreg[S_C] = (uint8_t) g_carry_at_column;
+                g_carry_columns++;
+            }
+        }
     }
     if (falling) {
         g_any_fall = now;
@@ -216,6 +231,16 @@ uint32_t ws_shortest_latch_gap(void)
 const image_t *ws_image(void)
 {
     return &g_image;
+}
+
+void ws_carry_at_column(int value)
+{
+    g_carry_at_column = value;
+}
+
+uint64_t ws_carry_columns(void)
+{
+    return g_carry_columns;
 }
 
 int ws_init(avr_t *avr, uint32_t reset_cycles, ws_frame_cb_t cb)

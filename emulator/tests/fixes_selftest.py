@@ -125,12 +125,12 @@ def right_frames(env, made, message, checker):
     if message["type"] == "C":
         # showChonkySlideStyleOnBothPanels() for a text that fits, as ads_test.py describes it: the
         # text from column 0 of each panel; red is the low byte of dly, less 10 per frame, plus 10
-        # per column; a frame every AD_WAVE_FRAME_MS; every colour byte carried
+        # per column; a frame every AD_WAVE_FRAME_MS; every colour byte as asked
         text = A.side(env["chonk"].columns(A.text_bytes(message)), 0)
         dly, frames = message["dly"], []
         for k in range((dly - 2) // env["wave"] + 1):
-            cols = [(rows, "%02x%02x%02x" % tuple(A.carried(v) for v in (
-                        (dly - 10 * k + 10 * c) & 0xFF, message["g"], message["b"]))) if rows else (0, None)
+            cols = [(rows, "%02x%02x%02x" % ((dly - 10 * k + 10 * c) & 0xFF, message["g"], message["b"]))
+                    if rows else (0, None)
                     for c, rows in enumerate(text)]
             frames.append(made.frame(cols + cols, COLS, start + 0.005 + k * env["wave"] / 1000.0))
         return start, frames[0].t + (dly + env["request_quiet"]) / 1000.0, frames, [("the text with its wave", 0, len(frames))]
@@ -201,9 +201,11 @@ def findings(env, made, cell, root):
     held(("F", "", None), 'F "" with every star one column further right',
          lambda frames, parts: frames[:parts["the starfield"][0]] + [made.right(f) for f in
                                                                      frames[parts["the starfield"][0]:]])
-    held(("W", "NEW", None), 'W "NEW" with the red of its count in the other spelling (80 for c0: a third less light)',
-         lambda frames, parts: frames[:1] + [made.changed(f, rows=lambda row: row.replace("c00000", "800000"))
-                                             for f in frames[1:]])
+    held(("W", "NEW", None), 'W "NEW" with the red of its count as the carry flag once leaked into it (c0 for 80: '
+                             'half as much light again)',
+         lambda frames, parts: frames[:1] + [made.changed(f, rows=lambda row: "".join(
+             "c00000" if row[i:i + 6] == "800000" else row[i:i + 6] for i in range(0, len(row), 6)))
+             for f in frames[1:]])
 
     # leftover_test.py: the text before each case, an icon frame's length, the marquees
     icons_h = open(os.path.join(root, "Icons.h"), encoding="utf-8", errors="replace").read()

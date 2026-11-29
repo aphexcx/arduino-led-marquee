@@ -67,9 +67,6 @@
 
 // The palette, as red, green, blue: the digits' colours dark, white, red, orange, yellow, green,
 // blue, pink; the treat's purple and its glint; the moving stars' white at an eighth of colour 1.
-// Every value is a run of one-bits from bit 0 up, and stays one when it is shifted right, so it
-// reaches the LEDs as it is written here whatever the carry flag holds when sendBitx8 begins (see
-// AdDisplay.h), at every brightness shift.
 static const uint8_t gamePalette[GAME_PALETTE * 3] PROGMEM = {
         0x00, 0x00, 0x00,
         0x7F, 0x7F, 0x7F,

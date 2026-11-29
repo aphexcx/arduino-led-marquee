@@ -39,6 +39,7 @@ def main():
         ("--gamma", "0"), ("--port", "70000"), ("--port", "-1"), ("--speed", "-2"),
         ("--link-latency-ms", "-5"), ("--link-wait-ms", "1e12"), ("--wait-client", "x"),
         ("--bpm", "0"), ("--bpm", "99999"), ("--reset-us", "0"), ("--reset-us", "1e12"),
+        ("--carry-at-column", "maybe"), ("--carry-at-column", "SET"), ("--carry-at-column", "1"),
     ]
     bad = []
     for option, value in refused:
@@ -46,7 +47,8 @@ def main():
         first = err.splitlines()[0] if err else ""
         if status != 2 or option not in first or "expected" not in first:
             bad.append("%s %s (status %d: %s)" % (option, value, status, first))
-    check(not bad, "%d values that are not numbers or are out of range are each refused with "
+    check(not bad, "%d values that are not numbers, are out of range or are not a word the option takes "
+                   "are each refused with "
                    "exit status 2 and a line naming the option%s"
           % (len(refused), "" if not bad else "; not refused: " + "; ".join(bad)))
 

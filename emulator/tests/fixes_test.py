@@ -145,22 +145,11 @@ def asked_again(log, start, end, within=None):
 
 
 # ---- a frame as worked out, and a frame as drawn --------------------------------------------------
-def as_sent(rgb, shift, green_carried=False):
-    """The three bytes an LED asked to be (r, g, b) goes out as, 'rrggbb', as this firmware has
-    always sent them. sendColumnRGB() shifts each value right by the brightness shift and hands it
-    to sendBitx8 (PixelBitBanging.h), which walks a bit down the byte with `ror`. When it starts
-    with the carry flag set, a second bit walks along and the byte goes out as v | v >> 1. The
-    flag is what the code before left:
-      - with a shift of 1 or more, the last bit the shift pushed out of the value;
-      - with no shift, what the byte before left: red and blue follow a sendBitx8, which ends with
-        the flag set; green, the first of the three, follows the code between two columns, which
-        leaves it clear, except in the starfield, where it is left set (`green_carried`).
-    (ads_test.py holds the ads' colours to the same: red and blue carried, green as it is.)"""
-    if shift == 0:
-        flags = (True, green_carried, True)
-    else:
-        flags = tuple(v >> (shift - 1) & 1 for v in rgb)
-    return "%02x%02x%02x" % tuple(A.carried(v >> shift) if c else v >> shift for v, c in zip(rgb, flags))
+def as_sent(rgb, shift):
+    """The three bytes an LED asked to be (r, g, b) goes out as, 'rrggbb': sendColumnRGB() shifts
+    each value right by the brightness shift, and sendBitx8 sends that byte as it is
+    (tests/colours_test.py holds every byte to it)."""
+    return "%02x%02x%02x" % tuple(v >> shift for v in rgb)
 
 
 class Want:
@@ -228,11 +217,11 @@ class Strip:
         self.shift = shift
         self.now = [None] * COLS                # not known before the first clear()
 
-    def frame(self, columns, whole=False, green_carried=False):
+    def frame(self, columns, whole=False):
         """One frame: `columns` are the calls of sendColumnRGB(), (rows, (r, g, b)) each. Those
-        past the strip's 120th column fall off its end. `green_carried`: see as_sent()."""
+        past the strip's 120th column fall off its end."""
         for c, (rows, rgb) in enumerate(columns[:COLS]):
-            sent = as_sent(rgb, self.shift, green_carried)
+            sent = as_sent(rgb, self.shift)
             rows &= 0xFE                        # (bit 0 has no strip)
             self.now[c] = (rows, sent) if rows and sent != "000000" else (0, None)
         if None in self.now:
@@ -330,8 +319,7 @@ def starfield(strip, stars, before):
     dark, wants = (0, (0, 0, 0)), []
     for i in range(stars):
         r = random_number(before + i) % (COLS * 8)
-        wants.append(strip.frame([dark] * (r // 8) + [((2 << (r & 7)) & 0xFF, STAR_RGB)] + [dark] * (COLS - r // 8),
-                                 green_carried=True))
+        wants.append(strip.frame([dark] * (r // 8) + [((2 << (r & 7)) & 0xFF, STAR_RGB)] + [dark] * (COLS - r // 8)))
     return Part("the starfield", wants)
 
 
@@ -347,8 +335,6 @@ def model_letters(env, message):
     far in the middle of each panel, in the message's colour through Gamma.h."""
     strip, font, text, g = Strip(message.get("_shift", 0)), env["std"], A.text_bytes(message), env["gamma"]
     rgb = (g[message["r"]], g[message["g"]], g[message["b"]])
-    # (with a brightness shift the bytes as sent are worked out for white only: see as_sent())
-    assert strip.shift == 0 or rgb == (255, 255, 255), "model_letters() with a shift is for a white text"
     width = len(font.columns(text)) - 1
     assert 0 < width < PANEL, "model_letters() is for a text that fits"
     clear = Part("the clear", [strip.clear()])
