@@ -13,7 +13,7 @@ The settings (pace, hold) are read from LED_Marquee.ino, so retuning them does n
 For every 'O' and 'C' message:
   - every frame is exactly 120 columns of clean bits, and both sides are equal LED for LED
   - every frame is the text the font tables give, at a place the description allows, in the
-    colours the sign has always sent for that style
+    colours asked: the message's through Gamma.h ('O'), the wave and the message's green and blue ('C')
   - a text wider than a panel moves one column at a time, never back, and ends with its last
     character whole at the right edge
   - no gap between two frames is longer than the pace allows, and no pause inside a frame is
@@ -120,11 +120,6 @@ def quiet_note(env):
     if not env["request_quiet"]:
         return ""
     return " and the %d ms this firmware waits for a quiet line before every request" % env["request_quiet"]
-
-
-def carried(v):
-    """A colour byte that sendBitx8 starts with the carry flag set goes out like this."""
-    return v | (v >> 1)
 
 
 # ---- running the emulator ---------------------------------------------------------------------
@@ -292,9 +287,9 @@ def check_one_by_one(env, message, start, end, frames):
           % (", centred (%d blank columns before)" % pad if width < PANEL else
              ", moved left one column at a time once the next letter does not fit"))
     g = env["gamma"]
-    colour = "%02x%02x%02x" % (carried(g[message["r"]]), g[message["g"]], carried(g[message["b"]]))
+    colour = "%02x%02x%02x" % (g[message["r"]], g[message["g"]], g[message["b"]])
     check(log, all(f.colour(c) <= {colour} for f in frames for c in range(COLS)),
-          "every lit LED is %s: the message's colour as this style has always sent it" % colour)
+          "every lit LED is %s: the message's colour through Gamma.h" % colour)
     if width > PANEL:
         # A frame in which the text has moved is the frame before, one column further left: every
         # lit column of that one is found again at its left neighbour. (What may be new is to the
@@ -335,7 +330,7 @@ def wave_colours_ok(frame, k, dly, green, blue):
     for c in range(COLS):
         if frame.mask[c]:
             red = (dly - 10 * k + 10 * (c % PANEL)) & 0xFF
-            if frame.colour(c) != {"%02x%02x%02x" % (carried(red), carried(green), carried(blue))}:
+            if frame.colour(c) != {"%02x%02x%02x" % (red, green, blue)}:
                 return False
     return True
 
@@ -361,7 +356,7 @@ def check_chonky(env, message, start, end, frames):
     check(log, pictures, "every frame is the text as Fonts.h has it, from column 0%s"
           % (", then moved left one column at a time, never back" if last else ""))
     check(log, colours, "the wave: red starts at the low byte of dly, less 10 per frame, plus 10 per "
-          "column; green and blue are the message's; all as this style has always sent them")
+          "column; green and blue are the message's")
     gaps = [(b.t - a.t) * 1000 for a, b in zip(frames, frames[1:])]
     check(log, max(gaps or [0]) <= env["wave"] + 0.5,
           "the wave never stops: no gap between two frames longer than %d ms (longest %.2f ms)"

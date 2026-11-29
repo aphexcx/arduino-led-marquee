@@ -34,10 +34,11 @@ static struct {
     int wait_client_s;
     int directives;
     const char *request_chars;
+    int carry_at_column;      // -1 = the firmware's own
     int verbose;
 } opt = {
     .port = 14400, .scale = 6, .tick_cs = 2, .reset_us = 50, .gamma = 2.2,
-    .latency_ms = 5, .wait_ms = 1000, .request_chars = "~?",
+    .latency_ms = 5, .wait_ms = 1000, .request_chars = "~?", .carry_at_column = -1,
 };
 
 static void usage(FILE *f)
@@ -81,6 +82,11 @@ static void usage(FILE *f)
 "  model\n"
 "    --reset-us <n>         WS2812 latch time: a low gap longer than this shows the\n"
 "                           frame (default 50)\n"
+"  a test of the firmware\n"
+"    --carry-at-column <set|clear>\n"
+"                           put the CPU's carry flag this way as every LED column\n"
+"                           begins (at its first bit's rising edge): a colour must\n"
+"                           not depend on it (tests/colours_test.py)\n"
 "  -v                       log serial bytes and frame timing to stderr\n",
         f);
 }
@@ -430,6 +436,12 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--request-chars")) opt.request_chars = arg_str(argc, argv, &i);
         else if (!strcmp(a, "--bpm")) opt.bpm = arg_num(argc, argv, &i, 1, 600);
         else if (!strcmp(a, "--reset-us")) opt.reset_us = arg_num(argc, argv, &i, 1, 1e6);
+        else if (!strcmp(a, "--carry-at-column")) {
+            const char *v = arg_str(argc, argv, &i);
+            if (!strcmp(v, "set")) opt.carry_at_column = 1;
+            else if (!strcmp(v, "clear")) opt.carry_at_column = 0;
+            else { fprintf(stderr, "sign-emu: --carry-at-column %s: expected set or clear\n", v); return 2; }
+        }
         else if (!strcmp(a, "-v")) opt.verbose++;
         else if (!strcmp(a, "-vv")) opt.verbose += 2;
         else if (!strcmp(a, "-h") || !strcmp(a, "--help")) { usage(stdout); return 0; }
@@ -490,6 +502,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "sign-emu: simavr's atmega328p has no port B or port D to attach to\n");
         return 1;
     }
+    ws_carry_at_column(opt.carry_at_column);
     uart_on_break(on_break);
     reply_init(opt.directives);
     if (opt.bpm > 0) {
@@ -670,6 +683,9 @@ int main(int argc, char **argv)
     if (g_breaks)
         fprintf(out, "sign-emu: serial: the app held the line LOW %llu time(s)\n",
                 (unsigned long long) g_breaks);
+    if (opt.carry_at_column >= 0)
+        fprintf(out, "sign-emu: the carry flag %s at the start of %llu columns\n",
+                opt.carry_at_column ? "set" : "cleared", (unsigned long long) ws_carry_columns());
     if (g_unfinished_replies)
         fprintf(out, "sign-emu: NOTE: %llu request(s) had no complete reply within %d ms of real "
                      "time; from there this run's timing depends on this computer\n",

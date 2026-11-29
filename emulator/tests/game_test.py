@@ -151,11 +151,9 @@ def picture(env, text, look=0):
 
 
 def sent(rgb, shift=0):
-    """The three bytes an LED asked to be (r, g, b) goes out as, 'rrggbb': red and blue with the
-    carry flag set (v | v >> 1), green as it is (tests/fixes_test.py's as_sent; the palette's values
-    are runs of one-bits, which it leaves as they are)."""
-    r, g, b = (v >> shift for v in rgb)
-    return "%02x%02x%02x" % (A.carried(r), g, A.carried(b))
+    """The three bytes an LED asked to be (r, g, b) goes out as, 'rrggbb': each shifted right by
+    `shift`, and as nothing else (tests/fixes_test.py's as_sent)."""
+    return "%02x%02x%02x" % tuple(v >> shift for v in rgb)
 
 
 def as_sent(env, digit, shift):

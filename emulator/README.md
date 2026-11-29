@@ -416,6 +416,17 @@ type the firmware's `loop()` understands, with a comment on each:
 | `N` | chonky marquee, then stars | `str` |
 | `D` | default marquee, then stars | `str` |
 
+## The carry flag before a column (a test of the firmware)
+
+`--carry-at-column set` (or `clear`) puts the CPU's carry flag that way as
+every LED column begins, at the rising edge of the column's first bit: the
+firmware's first write of it. Between that write and the first step of
+`sendBitx8`'s bit walk the firmware does not touch the flag, so it is the
+flag as the column began, whatever the code before left there. A colour must
+not depend on it; `tests/colours_test.py` holds every byte to that. At the
+end of the run sign-emu says at how many columns it put the flag. Nothing
+else changes; without the option the flag is the firmware's own.
+
 ## Beat input
 
 The firmware flashes the marquee white on a rising edge of A0 (pin-change
@@ -489,11 +500,6 @@ one in Afik's last CLion build directory.
 
 Seen while building this; the firmware is not changed by this directory.
 
-- Red and blue are sent as `v | (v >> 1)`, green as `v`. `sendBitx8` advances
-  its bit walker with `ror`, which rotates the carry flag in, and the carry is
-  still set from the previous colour byte when the red and blue bytes start.
-  Example: the startup fade's grey 0x5f goes out as R 0x7f, G 0x5f, B 0x7f, so
-  greys lean magenta, and the chooser's red 0x80 goes out as 0xc0.
 - A one-character string is drawn one column further right on side B than on
   side A (61 columns are sent per side).
 - One star in eight is invisible (`y = r & 0x07` can be 7, and `2 << 7` does
@@ -506,7 +512,7 @@ Seen while building this; the firmware is not changed by this directory.
 
 | | |
 | --- | --- |
-| `Makefile` | `make`, `make toolchain` (only fetch the compiler and the core), `make firmware`, `make firmware-debug` (a second image built with `FW_DEBUG_FLAGS`, default `-DCHOOSER_DEBUG_PANEL_B=1`: the chooser's measurements on panel B), `make run`, `make test`, `make test-ads`, `make test-fixes`, `make test-leftover`, `make clean` |
+| `Makefile` | `make`, `make toolchain` (only fetch the compiler and the core), `make firmware`, `make firmware-debug` (a second image built with `FW_DEBUG_FLAGS`, default `-DCHOOSER_DEBUG_PANEL_B=1`: the chooser's measurements on panel B), `make run`, `make test`, `make test-ads`, `make test-fixes`, `make test-leftover`, `make test-colours`, `make clean` |
 | `firmware/` | CMake wrapper that builds the unmodified sketch (no upload target) |
 | `fetch_simavr.sh` | clones simavr at the pinned commit into `third_party/` |
 | `fetch_toolchain.sh` | fetches the Arduino AVR core and the AVR compiler into `third_party/`, by version and SHA-256, and lays them out as the directory the repo's toolchain file expects |
@@ -521,7 +527,8 @@ Seen while building this; the firmware is not changed by this directory.
 | `tests/push_test.py` | chooser contract version 3.1 measured on the real firmware: how soon a push is on the LEDs (also one that falls into the sign's own read), how steady the scroll is between pushes, that nothing is sent while a text moves, that a change that was not pushed is found at the next stand-still, that the sign asks when the app leaves chooser mode. `run` plays a scripted app; `check` reads the dump of any run. For the bench image it also reads the numbers on panel B and the lines of numbers sent to the app, and holds them against what was on the wire. Skipped by `test.sh` for firmware without that contract |
 | `tests/cross_test.py` | bytes of the app's that begin while the sign's own request goes out (a newline written late behind the last message), and the answer right behind them, on the real firmware: the bytes moved through the request bit by bit, the answer back to back with them or up to 20 ms later; it must be read every time, and asked for once. `--full` is the whole table; `--expect-lost` is for firmware from before that was so. Skipped by `test.sh` for firmware whose serial port cannot do it |
 | `tests/ads_test.py` | the ads (`O` and `C`) on the real firmware: every frame against `Fonts.h`, both sides equal, 120 columns, the scroll of a text wider than a panel, and `dly` as real time |
-| `tests/fixes_test.py` | messages the sign must survive and draw as they read, on the real firmware: brightness numbers of any size, keyboard lines of any length, empty texts, a negative number of stars, icons it does not have. Every frame of every part of a message (the clear, the fade, the count, the last blink, the starfield) is worked out from the sketch's senders with `Fonts.h`, `Gamma.h` and the brightness shift, and the drawn frames are held against that one for one; (a star's place from the sign's random numbers, a colour's bytes as `sendBitx8` sends them); every list has a limit of simulated time, so a message that never ends is a failed check |
+| `tests/fixes_test.py` | messages the sign must survive and draw as they read, on the real firmware: brightness numbers of any size, keyboard lines of any length, empty texts, a negative number of stars, icons it does not have. Every frame of every part of a message (the clear, the fade, the count, the last blink, the starfield) is worked out from the sketch's senders with `Fonts.h`, `Gamma.h` and the brightness shift, and the drawn frames are held against that one for one; (a star's place from the sign's random numbers, a colour's bytes as asked, shifted by the brightness shift); every list has a limit of simulated time, so a message that never ends is a failed check |
+| `tests/colours_test.py` | every colour byte goes out as it was asked, whatever the carry flag holds when its column begins: one table on the real firmware, 13 values in each of the three channels, with the flag set and clear (`--carry-at-column`), at every brightness shift (0 to 8). The chonky ad sends the bytes: its green and blue as they come, its red wave through every value |
 | `tests/fixes_selftest.py` | the checks of `fixes_test.py` and `leftover_test.py` themselves, on frames in memory (no emulator): what the reviews of those tests found, by name; the right frames of every message must pass; and every message with one of its parts missing, one frame long, half as long, dark, moved, stuck, a frame short or long, backwards, a bit or a column off in length, a column to the right or half as bright must fail |
 | `tests/leftover_test.py` | a track id (`T`) and the icons (`I`) after a white text that fills both sides to their last column: the sign is cleared first, every frame after that is worked out from `Fonts.h` or `Icons.h` and compared column for column and in its length to the bit, and no column a frame does not write is lit; the marquees (`T`, and `D` and `N` as they are, with their stars) also in their colour, which goes round with the characters |
 | `tests/game_test.py` | the jump game's frame (`G`) on the real firmware: every frame of a list against `Icons.h`, the shapes, the palette and the treat's looks, on both sides, the score in a colour of the marquee's wheel; one table of answers that are not a good frame (absent, torn, no JSON, no message, late): the picture stays, nothing is said, the sign asks again when it should and leaves the game after a second of them; and a scripted game's frames a second and time from a press to the LEDs, also with a treat in every frame and the beat input pulsed (the runner and the score flash to each beat, the score goes round the wheel in 10 to 20 s) |
@@ -586,29 +593,25 @@ from Arduino's sources, or replaced, with what the next paragraph says that
 costs.
 
 **Why the compiler is from 2018.** The sketch is not independent of its
-compiler, in two places, and both were measured with avr-gcc 16.2.0 (built
-from the released sources of GCC 16.2.0, Binutils 2.47 and AVR-LibC 2.3.2),
-on 2026-11-19:
+compiler: SoftwareSerial's bit times are its delay loops plus the compiled
+code between them. Measured with avr-gcc 16.2.0 (built from the released
+sources of GCC 16.2.0, Binutils 2.47 and AVR-LibC 2.3.2) on 2026-11-19: with
+7.3.0 the request byte's stop bit begins 10000 cycles after its start bit
+(exact: 10000); with 16.2.0, 9968. The receiver read a sender from 13700 to
+15250 baud with 7.3.0 and from 13750 to 15400 with 16.2.0 (nominal 14400).
 
-- `sendBitx8` (`PixelBitBanging.h`) walks its bit mask with `ror`, which
-  shifts the carry flag in. A colour byte that is sent with the carry set goes
-  out as `v | v >> 1`. Red and blue always start that way; green, the first
-  byte of a column, starts with whatever the compiled code before it left in
-  the flag. With 7.3.0 the stars' green (written `0x40`) is `0x60` on the
-  LEDs; with 16.2.0 it is `0x40`. Nothing else in the smoke playlist changed
-  (985 LED values, all of them that one).
-- SoftwareSerial's bit times are its delay loops plus the compiled code
-  between them. With 7.3.0 the request byte's stop bit begins 10000 cycles
-  after its start bit (exact: 10000); with 16.2.0, 9968. The receiver read a
-  sender from 13700 to 15250 baud with 7.3.0 and from 13750 to 15400 with
-  16.2.0 (nominal 14400).
+The image was 326 bytes smaller (text 21362 against 21688). The change is
+not large, but a compiler that is taken later has to come with the serial
+delays counted again. Also, simavr v1.8's description of the ATmega328P does
+not work when it is compiled against AVR-LibC 2.3.2's headers (the emulator
+stops at once).
 
-The image was 326 bytes smaller (text 21362 against 21688). Neither change
-is large, but the picture is no longer the same to the bit, and a compiler
-that is taken later has to come with the carry flag set by hand in front of
-every column and with the serial delays counted again. Also, simavr v1.8's
-description of the ATmega328P does not work when it is compiled against
-AVR-LibC 2.3.2's headers (the emulator stops at once).
+(That day one colour depended on the compiler too: `sendBitx8` walked its
+bit mask with `ror`, which shifts the carry flag in, and the stars' green
+went out as `0x60` with 7.3.0 and as `0x40` with 16.2.0, the only one of the
+smoke playlist's 985 LED values that differed. It walks with `lsr` since
+bead lm-ocu, and every colour byte goes out as asked whatever the flag
+holds: `tests/colours_test.py`. Not measured with 16.2.0 again.)
 
 ## Speed
 

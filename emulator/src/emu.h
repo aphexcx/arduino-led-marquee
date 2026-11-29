@@ -51,6 +51,8 @@ int ws_init(avr_t *avr, uint32_t reset_cycles, ws_frame_cb_t cb);   // 0, or -1:
 void ws_poll(uint64_t now);          // latch on a quiet line; call regularly
 const image_t *ws_image(void);       // what the LEDs show right now
 uint32_t ws_shortest_latch_gap(void); // shortest low gap that latched, in cycles (0 = none)
+void ws_carry_at_column(int value);  // put the carry flag (1 or 0) as every column begins
+uint64_t ws_carry_columns(void);     // the columns it was put at
 
 // ---- softuart.c -----------------------------------------------------------
 // The firmware's SoftwareSerial: TX on Arduino pin 11 (PB3), RX on pin 10 (PB2).
