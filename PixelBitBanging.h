@@ -64,16 +64,19 @@ static const uint onBits = 0b11111110;   // Bit pattern to write to port to turn
 
 // The bit walker moves down the byte with `lsr`, which shifts a zero in at the top: it is one bit,
 // and every bit of colorbyte goes out as it is, whatever the carry flag holds when the byte begins.
-// Not `ror`: that shifts the carry flag in, and this loop ends with the flag set, so the next byte
-// would go out as colorbyte | colorbyte >> 1. emulator/tests/colours_test.py holds every byte to
-// it on the real image, with the flag set and clear before every column.
+// Not `ror`: that shifts the carry flag in, and a byte that begins with the flag set goes out as
+// colorbyte | colorbyte >> 1; this loop ends with the flag set, so the next byte of a column began
+// that way unless the code between cleared it (a brightness shift leaves the last bit it pushed
+// out). emulator/tests/colours_test.py holds every byte to it on the real image, with the flag set
+// and clear before every column.
 //
 // The asm tells the compiler what it changes: the walker is an in-out operand (it ends at 0), so a
 // byte never starts from what the byte before left in that register, whatever the compiler inlines
 // or keeps in registers (as an input that the asm changed, the 0x80 could be loaded once for three
 // bytes, and the second would never end); early-clobber, so it never shares a register with
 // colorbyte; and the flags. (r0 is avr-gcc's scratch register, free for asm to use.) An int, as the
-// literal 0x80 was before: the same two loads at every byte; the walk uses its low byte.
+// literal 0x80 was before: in the image as it is built (sendBitx8 out of line) the same two loads
+// at its entry; the walk uses its low byte.
 static inline void sendBitx8(const uint row, const uint colorbyte, const uint onBits) {
 
     unsigned int bitwalker = 0x80;      // the bit we walk down through the colour byte, fresh for every byte

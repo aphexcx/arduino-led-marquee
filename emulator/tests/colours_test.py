@@ -10,9 +10,9 @@ The bytes come from the chonky ad ('C'), the one style that sends any byte it is
 message's green and blue as they come (no Gamma.h), and red as the wave, which is the low byte
 of dly at column 0 of the first frame, plus 10 a column and less 10 a frame. At every shift there
 is one message per value: value i of VALUES is its green, value i + 1 its blue and value i + 2 the
-red of the text's first lit column of the first frame (dly makes it so), so the three channels of a
-message are never the same and each is held to a value of its own (a byte of one channel sent in
-another's place is a wrong cell). Every LED of every frame of every such message is held to what
+red of the text's first lit column of the first frame (dly makes it so), so the three channels of
+that LED are three values and each is held to a value of its own (a byte of one channel sent in
+another's place is a wrong cell there; elsewhere the wave's red may meet green or blue). Every LED of every frame of every such message is held to what
 was asked of it (the red of the other columns and frames too, a value each), and every LED the
 text does not light must be dark.
 
@@ -106,10 +106,10 @@ def run(env, carry, port):
     said = open(log, encoding="utf-8", errors="replace").read()
     if status != 0:
         raise RuntimeError("%s: sign-emu exited with status %s: %s" % (name, status, said.strip()[-300:]))
-    m = re.search(r"carry flag (?:set|cleared) at the start of (\d+) columns", said)
+    m = re.search(r"carry flag %s at the start of (\d+) columns" % ("set" if carry == "set" else "cleared"), said)
     if not m:
-        raise RuntimeError("%s: sign-emu did not say how many columns it put the carry flag at: %s"
-                           % (name, said.strip()[-300:]))
+        raise RuntimeError("%s: sign-emu did not say that it %s the carry flag at the start of the columns: %s"
+                           % (name, "set" if carry == "set" else "cleared", said.strip()[-300:]))
     requests, frames, columns = [], [], 0
     for line in open(dump, encoding="utf-8"):
         d = json.loads(line)
