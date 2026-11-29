@@ -17,6 +17,9 @@ every LED the text does not light must be dark.
 sign-emu puts the carry flag the way it is told at the rising edge of each column's first bit:
 nothing between that edge and the first step of sendBitx8's bit walk touches the flag, so it is
 the flag as the column began. It counts those columns, and every column of the run must be one.
+The flag so put is the one green, the column's first byte, begins with. Red and blue begin with
+what the byte before them leaves: the walk ends with the flag set, and a brightness shift of 1 or
+more leaves the last bit it pushed out. That is all they can begin with, in both runs.
 
 Prints the table and writes it to <work dir>/colours.tsv: for each carry, shift, channel and
 value, the bytes it went out as and on how many LEDs.
@@ -181,7 +184,8 @@ def report(env, table, log):
               if key[2] in CHANNELS and key[3] not in VALUES and set(seen) != {key[3] >> key[1]}]
     dark = [(key, seen) for key, seen in table.items() if key[2] == "dark"]
     cells = 2 * (env["max_shift"] + 1) * len(CHANNELS) * len(VALUES)
-    check(log, wrong == 0, "%d cells (%d values x 3 channels x carry set and clear x shifts 0 to %d): "
+    check(log, wrong == 0, "%d cells (%d values x 3 channels x the carry set and clear as the column begins x "
+          "shifts 0 to %d): "
           "every byte went out as it was asked, shifted right by the brightness shift (%d did not; "
           "a '!' below: what it went out as instead, or 'none': no LED had it)"
           % (cells, len(VALUES), env["max_shift"], wrong))
